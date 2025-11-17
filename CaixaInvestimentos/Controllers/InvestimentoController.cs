@@ -144,6 +144,7 @@ public class InvestimentoController : ControllerBase
     /// <summary>
     /// Retorna produtos recomendados para um perfil específico
     /// </summary>
+    /// <param name="perfil">Nome do perfil: Conservador, Moderado ou Agressivo</param>
     [HttpGet("produtos-recomendados/{perfil}")]
     public async Task<IActionResult> ObterProdutosRecomendados(string perfil)
     {
@@ -155,12 +156,59 @@ public class InvestimentoController : ControllerBase
 
             await _telemetriaService.RegistrarChamada("produtos-recomendados", stopwatch.ElapsedMilliseconds, true);
 
-            return Ok(produtos);
+            return Ok(new
+            {
+                perfil = perfil,
+                totalProdutos = produtos.Count,
+                produtos = produtos
+            });
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
             await _telemetriaService.RegistrarChamada("produtos-recomendados", stopwatch.ElapsedMilliseconds, false);
+
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Retorna produtos recomendados para um cliente baseado no seu perfil
+    /// </summary>
+    /// <param name="clienteId">ID do cliente</param>
+    [HttpGet("produtos-recomendados/cliente/{clienteId}")]
+    public async Task<IActionResult> ObterProdutosRecomendadosParaCliente(long clienteId)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            // 1. Calcular perfil do cliente
+            var perfilRisco = await _perfilRiscoService.CalcularPerfilRisco(clienteId);
+
+            // 2. Buscar produtos para esse perfil
+            var produtos = await _investimentoService.ObterProdutosRecomendados(perfilRisco.Perfil);
+
+            stopwatch.Stop();
+            await _telemetriaService.RegistrarChamada("produtos-recomendados-cliente", stopwatch.ElapsedMilliseconds, true);
+
+            // 3. Retornar produtos + informações do perfil
+            return Ok(new
+            {
+                cliente = new
+                {
+                    id = clienteId,
+                    perfil = perfilRisco.Perfil,
+                    pontuacao = perfilRisco.Pontuacao,
+                    descricao = perfilRisco.Descricao
+                },
+                totalProdutos = produtos.Count,
+                produtosRecomendados = produtos
+            });
+        }
+        catch (Exception ex)
+        {
+            stopwatch.Stop();
+            await _telemetriaService.RegistrarChamada("produtos-recomendados-cliente", stopwatch.ElapsedMilliseconds, false);
 
             return BadRequest(new { message = ex.Message });
         }

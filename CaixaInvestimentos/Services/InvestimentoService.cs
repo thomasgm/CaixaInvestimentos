@@ -135,15 +135,26 @@ public class InvestimentoService : IInvestimentoService
 
     public async Task<List<Produto>> ObterProdutosRecomendados(string perfil)
     {
+        // Normalizar o perfil (remover espaços, uppercase)
+        var perfilNormalizado = perfil?.Trim().ToUpper() ?? "";
+
+        // Validar perfil ANTES de consultar o banco
+        var perfisValidos = new[] { "CONSERVADOR", "MODERADO", "AGRESSIVO" };
+        if (!perfisValidos.Contains(perfilNormalizado))
+        {
+            throw new Exception($"Perfil '{perfil}' inválido. Use: Conservador, Moderado ou Agressivo");
+        }
+
+        // Buscar produtos ativos
         var query = _context.Produtos.Where(p => p.Ativo);
 
         // Filtrar por perfil de risco
-        query = perfil.ToUpper() switch
+        query = perfilNormalizado switch
         {
             "CONSERVADOR" => query.Where(p => p.Risco == "Baixo"),
             "MODERADO" => query.Where(p => p.Risco == "Baixo" || p.Risco == "Médio"),
             "AGRESSIVO" => query, // Todos os produtos
-            _ => query
+            _ => throw new Exception("Erro interno ao filtrar produtos") // Nunca deveria chegar aqui
         };
 
         return await query.OrderByDescending(p => p.Rentabilidade).ToListAsync();
